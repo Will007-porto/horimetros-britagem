@@ -647,7 +647,8 @@ body.semfiltro #fbar,body.semfiltro #fempty{display:none}
       <div class="cwrap"><div class="cinner"><div class="boxb">
         <div class="scrollx"><table class="tb ptb" id="tV"></table></div>
         <p class="note" id="nV"></p>
-      </div></div></div></div>
+      </div></div></div>
+      <div class="bulk" id="vBulk"><span id="vBulkTxt"></span><button type="button" class="fclear" id="vBulkClr">Limpar seleção</button><button type="button" class="btn2" id="vBulkCont" hidden>Contestar selecionadas</button><button type="button" class="btn1" id="vBulkOk">Confirmar selecionadas</button></div></div>
   </section>
 
   <!-- EQUIPE (supervisor) -->
@@ -1648,6 +1649,8 @@ async function openHist(id){
 
 /* ---------- VALIDAR ---------- */
 let VQ={rows:null,busy:false,err:null};
+/* Validação em lote: seleção some quando a parada sai da fila */
+const VSEL=new Set();let VBUSY=false;
 async function valLoad(silencioso){
   if(!EU.autorizado)return;if(!silencioso){VQ.busy=true;VQ.err=null;renderVal()}
   try{const [r]=await Promise.all([rpc('app_fila_validacao'),ensureCat()]);
@@ -1661,17 +1664,50 @@ function renderVal(){
   $('#vSub').textContent=sup?'Confirme, corrija ou decida as contestadas pela manutenção':'Confirme se a parada foi mesmo problema de manutenção';
   if(!VQ.rows){$('#tV').innerHTML=`<tbody><tr><td>${VQ.err?`<div class="pempty"><b>Não foi possível carregar</b>${esc(errApp(VQ.err))}<br><button class="btn1" onclick="valLoad()">Tentar de novo</button></div>`:'<div class="gmsg">Buscando…</div>'}</td></tr></tbody>`;$('#nV').textContent='';return}
   const cont=VQ.rows.filter(r=>r.conf==='CONTESTADO').length;
-  let h=`<thead><tr><th>Setor / equipamento</th><th>Início</th><th class="n">Duração</th><th>Motivo</th><th class="hm">Justificado por</th><th>Situação</th><th></th></tr></thead><tbody>`;
+  const vids=new Set(VQ.rows.map(r=>r.id));[...VSEL].forEach(id=>{if(!vids.has(id))VSEL.delete(id)});
+  const elig=VQ.rows.filter(r=>r.conf!=='CONTESTADO'||sup),allSel=elig.length&&elig.every(r=>VSEL.has(r.id));
+  let h=`<thead><tr><th class="ck">${elig.length?`<input type="checkbox" id="vAll" ${allSel?'checked':''} aria-label="Selecionar todas">`:''}</th><th>Setor / equipamento</th><th>Início</th><th class="n">Duração</th><th>Motivo</th><th class="hm">Justificado por</th><th>Situação</th><th></th></tr></thead><tbody>`;
   VQ.rows.forEach(r=>{const c=r.conf==='CONTESTADO';
-    h+=`<tr><td class="m">${esc(AREA_N[areaOf(r)])}<span class="sub">${r.eqc?esc(r.eqc+' · '+eqNome(r.eqc)):'área toda'}</span></td><td style="white-space:nowrap">${dtFmt.format(r.iniMs)}</td><td class="n">${r.min!=null?hm(r.min/60):'—'}</td>
+    const pode=!c||sup,sel=pode&&VSEL.has(r.id);
+    h+=`<tr class="${sel?'sel':''}"><td class="ck">${pode?`<input type="checkbox" data-vck="${esc(r.id)}" ${sel?'checked':''} aria-label="Selecionar">`:''}</td><td class="m">${esc(AREA_N[areaOf(r)])}<span class="sub">${r.eqc?esc(r.eqc+' · '+eqNome(r.eqc)):'área toda'}</span></td><td style="white-space:nowrap">${dtFmt.format(r.iniMs)}</td><td class="n">${r.min!=null?hm(r.min/60):'—'}</td>
       <td><span class="why">${esc(motNome(r.cod))}</span><span class="wsub">${esc(r.cod||'')}${r.txt&&r.txt!=='Sem observações.'?' · '+esc(r.txt):''}</span></td>
       <td class="hm">${esc(r.por||'')}${r.em?`<span class="sub">${dtFmt.format(Date.parse(r.em))}</span>`:''}</td>
       <td>${c?`<span class="pill cont">Contestada</span><span class="wsub">${esc(r.cpor||'Manutenção')}: ${esc(r.cobs||'')}</span>`:'<span class="pill man">Aguardando</span>'}</td>
       <td class="n" style="white-space:nowrap"><button class="act" data-vhist="${esc(r.id)}">Histórico</button>${!c||sup?`<button class="act pri" data-vok="${esc(r.id)}">${c?'Manter motivo':'Confirmar'}</button>`:''}${sup?`<button class="act" data-vcor="${esc(r.id)}">Corrigir</button>`:(!c?`<button class="act" data-vcont="${esc(r.id)}">Contestar</button>`:'')}</td></tr>`});
-  if(!VQ.rows.length)h+=`<tr><td colspan="7"><div class="pempty"><b>Nada para validar</b>Todas as justificativas de manutenção estão validadas.</div></td></tr>`;
+  if(!VQ.rows.length)h+=`<tr><td colspan="8"><div class="pempty"><b>Nada para validar</b>Todas as justificativas de manutenção estão validadas.</div></td></tr>`;
   $('#tV').innerHTML=h+'</tbody>';
-  $('#nV').innerHTML=`${VQ.rows.length} para validar${cont?` · <b>${cont} contestada(s)</b> esperando o supervisor`:''}. Paradas classe A (quebra, correia, elétrica, solda) vão para a manutenção confirmar. Se a manutenção contestar, o supervisor mantém o motivo ou corrige.${VQ.busy?' Atualizando…':''}`;
+  $('#nV').innerHTML=`${VQ.rows.length} para validar${cont?` · <b>${cont} contestada(s)</b> esperando o supervisor`:''}. Paradas classe A (quebra, correia, elétrica, solda) vão para a manutenção confirmar. Se a manutenção contestar, o supervisor mantém o motivo ou corrige. Para validar várias de uma vez, marque as caixinhas (ou a do cabeçalho para todas).${VQ.busy?' Atualizando…':''}`;
+  renderVBulk();
 }
+function renderVBulk(){
+  const n=VSEL.size,sup=EU.papel==='supervisor',b=$('#vBulk');b.classList.toggle('show',n>0);
+  const rs=(VQ.rows||[]).filter(r=>VSEL.has(r.id)),nc=rs.filter(r=>r.conf==='CONTESTADO').length,min=rs.reduce((a,r)=>a+(r.min||0),0);
+  $('#vBulkTxt').textContent=`${n} ${n===1?'selecionada':'selecionadas'} · ${hm(min/60)}`;
+  $('#vBulkOk').textContent=nc&&nc===n?'Manter motivo das selecionadas':'Confirmar selecionadas';
+  $('#vBulkCont').hidden=sup||!n;$('#vBulkOk').disabled=$('#vBulkCont').disabled=VBUSY;
+}
+/* Roda uma a uma (mesma regra do botão individual) e conta o que deu certo */
+async function valLote(acao,obs){
+  const ids=[...VSEL];if(!ids.length||VBUSY)return;VBUSY=true;renderVBulk();
+  let ok=0;const erros={};
+  for(let i=0;i<ids.length;i++){$('#vBulkTxt').textContent=`${acao==='CONFIRMAR'?'Confirmando':'Contestando'} ${i+1} de ${ids.length}…`;
+    try{await rpc('app_confirmar_manutencao',{p_id:ids[i],p_acao:acao,p_obs:obs||null});ok++;VSEL.delete(ids[i])}
+    catch(e){const m=errApp(e);erros[m]=(erros[m]||0)+1}}
+  VBUSY=false;const nf=ids.length-ok;
+  toast(`${ok} ${ok===1?'parada':'paradas'} ${acao==='CONFIRMAR'?'validada':'contestada'}${ok===1?'':'s'}.${nf?` ${nf} não ${nf===1?'foi':'foram'}: ${Object.keys(erros).join(' ')}`:''}`);
+  await valLoad();if(PQ.rows)parLoad(true);
+}
+document.addEventListener('change',e=>{
+  if(e.target.id==='vAll'){const sup=EU.papel==='supervisor';(VQ.rows||[]).filter(r=>r.conf!=='CONTESTADO'||sup).forEach(r=>e.target.checked?VSEL.add(r.id):VSEL.delete(r.id));renderVal();return}
+  const ck=e.target.closest('[data-vck]');if(!ck)return;
+  ck.checked?VSEL.add(ck.dataset.vck):VSEL.delete(ck.dataset.vck);ck.closest('tr').classList.toggle('sel',ck.checked);
+  const a=$('#vAll');if(a){const v=$$('#tV [data-vck]');a.checked=v.length&&v.every(i=>i.checked)}renderVBulk();
+});
+$('#vBulkClr').onclick=()=>{VSEL.clear();renderVal()};
+$('#vBulkOk').onclick=()=>{const n=VSEL.size;if(!n)return;if(n>1&&!confirm(`Validar ${n} paradas de uma vez? Cada uma fica com o motivo que está.`))return;valLote('CONFIRMAR')};
+$('#vBulkCont').onclick=()=>{const n=VSEL.size;if(!n)return;gOpen({k:'Validação',t:`Contestar ${n} ${n===1?'justificativa':'justificativas'}`,ok:'Enviar contestação',
+  body:`<p class="fhint" style="margin:0">A mesma explicação vai para todas as selecionadas. O supervisor decide se mantém ou corrige cada uma.</p><div class="fs"><h4>Por que não foi manutenção? <b>*</b></h4><textarea id="gObs" rows="3" maxlength="500" placeholder="Ex.: foi pedra engasgada, o equipamento estava bom"></textarea></div>`,
+  onOk:async()=>{const obs=($('#gObs').value||'').trim();if(obs.length<3)throw falha('Escreva o motivo (mínimo 3 letras).');GO.busy=false;gClose();await valLote('CONTESTAR',obs);return false}})};
 document.addEventListener('click',async e=>{
   const ok=e.target.closest('[data-vok]');
   if(ok){const id=ok.dataset.vok;ok.disabled=true;try{await rpc('app_confirmar_manutencao',{p_id:id,p_acao:'CONFIRMAR',p_obs:null});toast('Parada validada.');valLoad();if(PQ.rows)parLoad(true)}catch(er){ok.disabled=false;toast(errApp(er))}return}
