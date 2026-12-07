@@ -487,7 +487,6 @@ body.semfiltro #fbar,body.semfiltro #fempty{display:none}
     <a data-p="efi"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><circle cx="12" cy="18" r="1.3"/></svg>Eficiência<span class="dot"></span></a>
     <a data-p="prd"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 20l4-9 3 4 3-7 4 12"/></svg>Produção<span class="dot"></span></a>
     <a data-p="det"><svg viewBox="0 0 24 24"><path d="M12 3c.5 2.5 3 4 3 7a3 3 0 0 1-6 0c0-1.2.5-2 1-2.6"/><path d="M5 21h14"/><path d="M7 21l1.5-6h7L17 21"/></svg>Detonação<span class="dot"></span></a>
-    <a href="grafico-primario.html" target="_blank" rel="noopener" title="Gerar o PNG do gráfico mensal do primário (BM10)"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M7 16l4-5 3 3 5-7"/></svg>Gráfico do mês<span class="dot"></span></a>
     <a data-p="val" class="hidn"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Validar<span class="badge" id="navVal" hidden></span><span class="dot"></span></a>
     <a data-p="equ" class="hidn"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg>Equipe<span class="dot"></span></a>
     <a data-p="app" class="hidn"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>App (teste)<span class="dot"></span></a>
@@ -687,7 +686,7 @@ body.semfiltro #fbar,body.semfiltro #fempty{display:none}
       </div>
       <div class="stamp" id="prdStamp"></div>
       <div class="seg" id="prdVis" title="Estoque: atendimento do rachão (BMM05 + o que sobrou do BM10 depois do secundário = rachão disponível para aplicação) contra a meta de rachão. Produtividade: o que passou em cada etapa da planta (soma rachão + finos)."><button type="button" data-v="liq">Estoque</button><button type="button" data-v="mat">Produtividade</button></div>
-      <div class="prdacts"><button type="button" class="btn2" id="prdExport" title="Relatório de produção no modelo da planilha (PDF), até o dia escolhido em Produção do dia">Exportar produção</button><button type="button" class="btn2" id="prdExportSaldo" title="Relatório de saldo: BM10 (rachão + finos do secundário) e BMM05, até o dia escolhido">Exportar saldo</button><button type="button" class="btn2" id="prdExportTurnos" title="Excel com dia, turno, horas do turno, disponível, rodando e toneladas produzidas, do dia 1 até o dia escolhido em Produção do dia">Exportar turnos (Excel)</button><button type="button" class="btn2" id="prdMetas" hidden>Metas do mês</button><button type="button" class="btn1" id="prdLancar" hidden>Lançar produção</button></div>
+      <div class="prdacts"><button type="button" class="btn2" id="prdExport" title="Relatório de produção no modelo da planilha (PDF), até o dia escolhido em Produção do dia">Exportar produção</button><button type="button" class="btn2" id="prdExportSaldo" title="Relatório de saldo: BM10 (rachão + finos do secundário) e BMM05, até o dia escolhido">Exportar saldo</button><button type="button" class="btn2" id="prdExportTurnos" title="Excel com dia, turno, horas do turno, disponível, rodando e toneladas produzidas, do dia 1 até o dia escolhido em Produção do dia">Exportar turnos (Excel)</button><button type="button" class="btn2" id="prdGrafPrim" title="Imagem PNG do gráfico do mês do primário (BM10) para mandar no WhatsApp: meta de 110.000 t, realizado acumulado, tendência e detalhe por dia">Gráfico do primário (PNG)</button><button type="button" class="btn2" id="prdMetas" hidden>Metas do mês</button><button type="button" class="btn1" id="prdLancar" hidden>Lançar produção</button></div>
     </div>
     <div id="prdBody"></div>
   </section>
@@ -1948,7 +1947,7 @@ function reveal(){
 const TITLES={geral:'Visão geral',hor:'Horímetros',gan:'Gantt diário',par:'Paradas',prd:'Produção',det:'Detonação',efi:'Eficiência',val:'Validar',equ:'Equipe',app:'App (teste)'};
 function go(p){const mudou=PANE!==p;PANE=p;document.body.classList.toggle('semfiltro',p==='val'||p==='equ'||p==='app'||p==='prd'||p==='det');if(p==='app')appLoad();if(p==='prd'&&D)prdLoad();if(p==='det'&&D)detLoad();
   if(D&&p==='val'&&(mudou||!VQ.rows))valLoad();if(D&&p==='equ'&&(mudou||!EQ.rows))equLoad();$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$$('.pane').forEach(s=>s.classList.toggle('on',s.id==='p-'+p&&!!D));$('#pgt').textContent=TITLES[p];if(p==='gan'&&D)ganEnsure();if(p==='par'&&D)parLoad();if(p==='efi'&&D)efiLoad();try{localStorage.setItem('hb_pane',p)}catch(e){}if(D&&mudou)reveal();if(mudou)window.scrollTo({top:0})}
-$('#nav').onclick=e=>{const a=e.target.closest('a');if(a&&a.dataset.p)go(a.dataset.p)};
+$('#nav').onclick=e=>{const a=e.target.closest('a');if(a)go(a.dataset.p)};
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
   const gd=e.target.closest('[data-gday]');if(gd){GDAY=gd.dataset.gday;go('gan');return}
@@ -2021,6 +2020,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 <script src="producao.js"></script>
 <script src="efi.js"></script>
 <script src="producao-rel.js"></script>
+<script src="producao-graf.js"></script>
 <script src="detonacao.js"></script>
 </body>
 </html>
